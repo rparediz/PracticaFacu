@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FX TERMINAL — MERCADO CAMBIARIO AR</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --orange: #FF6A00;
+    --orange-dim: #a84400;
+    --orange-glow: rgba(255, 106, 0, 0.35);
+    --orange-faint: rgba(255, 106, 0, 0.08);
+    --bg: #050505;
+    --bg2: #0a0a0a;
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --green: #00ff88;
+    --yellow: #ffe600;
+    --red: #ff2244;
+    --card-border: rgba(255,106,0,0.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* GRID BG */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,106,0,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,106,0,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* SCANLINE */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,0,0,0.12) 3px,
+      rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+    animation: scanMove 12s linear infinite;
+  }
+
+  @keyframes scanMove {
+    0%   { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  /* LAYOUT */
+  #app {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 16px 60px;
+  }
+
+  /* HEADER */
+  header {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 0 10px;
+    border-bottom: 1px solid var(--card-border);
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 1.1rem;
+    color: var(--orange);
+    letter-spacing: 4px;
+    text-shadow: 0 0 18px var(--orange-glow);
+  }
+  .logo span { color: var(--text-dim); font-weight: 400; }
+
+  #clock {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--orange);
+    opacity: 0.7;
+    letter-spacing: 2px;
+  }
+
+  /* CARD */
+  .card {
+    width: 100%;
+    max-width: 860px;
+    background: var(--bg2);
+    border: 1px solid var(--card-border);
+    border-top: 2px solid var(--orange);
+    border-radius: 2px;
+    padding: 36px 40px;
+    position: relative;
+    box-shadow: 0 0 40px rgba(255,106,0,0.06), inset 0 0 60px rgba(255,106,0,0.02);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--orange), transparent);
+    animation: topScan 4s ease-in-out infinite;
+  }
+  @keyframes topScan {
+    0%, 100% { opacity: 0.4; }
+    50%       { opacity: 1; }
+  }
+
+  .card-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 5px;
+    color: var(--orange);
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    opacity: 0.8;
+  }
+
+  /* SCREEN TOGGLE */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* FORM ELEMENTS */
+  label {
+    display: block;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    color: var(--orange);
+    opacity: 0.7;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  input[type="password"], input[type="text"], input[type="url"], select {
+    width: 100%;
+    background: rgba(255,106,0,0.04);
+    border: 1px solid rgba(255,106,0,0.25);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.95rem;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+    margin-bottom: 22px;
+  }
+  input:focus, select:focus {
+    border-color: var(--orange);
+    box-shadow: 0 0 12px var(--orange-glow);
+  }
+  select option { background: #111; color: var(--text); }
+
+  /* SELECT WRAPPER */
+  .select-wrap {
+    position: relative;
+    margin-bottom: 22px;
+  }
+  .select-wrap select { margin-bottom: 0; }
+  .select-wrap::after {
+    content: '▾';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--orange);
+    pointer-events: none;
+    font-size: 1rem;
+  }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    border: 1px solid var(--orange);
+    background: transparent;
+    color: var(--orange);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: color 0.2s, background 0.2s, box-shadow 0.2s;
+    border-radius: 2px;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--orange);
+    color: #000;
+    box-shadow: 0 0 24px var(--orange-glow);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    border-color: var(--orange-dim);
+    color: var(--orange-dim);
+    overflow: hidden;
+  }
+  .btn:disabled::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,106,0,0.18), transparent);
+    animation: sweep 1.6s linear infinite;
+  }
+  @keyframes sweep {
+    0%   { left: -60%; }
+    100% { left: 140%; }
+  }
+
+  .btn-full { width: 100%; }
+  .btn-sm { font-size: 0.65rem; padding: 9px 18px; }
+  .btn-ghost { border-color: rgba(255,106,0,0.3); color: var(--text-dim); }
+  .btn-ghost:hover:not(:disabled) { background: rgba(255,106,0,0.1); color: var(--text); box-shadow: none; }
+
+  /* ROW */
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  .col { flex: 1; }
+
+  /* ERROR */
+  .error-msg {
+    color: var(--red);
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    margin-top: -14px;
+    margin-bottom: 14px;
+    min-height: 18px;
+  }
+
+  /* PROGRESS */
+  #progress-section { display: none; }
+  .progress-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 28px 0;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    transition: color 0.3s;
+  }
+  .step.active { color: var(--orange); }
+  .step.done   { color: var(--green); }
+  .step-icon {
+    width: 28px; height: 28px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+  .step.active .step-icon {
+    box-shadow: 0 0 10px var(--orange-glow);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.5; }
+  }
+
+  .progress-bar-wrap {
+    height: 4px;
+    background: rgba(255,106,0,0.12);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 24px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--orange-dim), var(--orange));
+    border-radius: 2px;
+    transition: width 0.8s ease;
+    box-shadow: 0 0 10px var(--orange-glow);
+    width: 0%;
+  }
+
+  /* RESULT */
+  #result-section { display: none; }
+
+  .result-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .result-badge {
+    font-size: 0.68rem;
+    letter-spacing: 3px;
+    color: var(--orange);
+    border: 1px solid rgba(255,106,0,0.3);
+    padding: 4px 12px;
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+
+  /* TOGGLE */
+  .toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle {
+    width: 36px; height: 18px;
+    border: 1px solid rgba(255,106,0,0.4);
+    border-radius: 9px;
+    position: relative;
+    transition: border-color 0.2s;
+    background: rgba(255,106,0,0.06);
+    flex-shrink: 0;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    background: var(--orange-dim);
+    border-radius: 50%;
+    top: 2px; left: 2px;
+    transition: left 0.2s, background 0.2s;
+  }
+  .toggle-wrap.on .toggle { border-color: var(--orange); }
+  .toggle-wrap.on .toggle::after { left: 20px; background: var(--orange); }
+
+  /* MARKDOWN CONTENT */
+  #md-content {
+    line-height: 1.8;
+    font-size: 0.92rem;
+  }
+  #md-content h1, #md-content h2, #md-content h3 {
+    font-family: 'Orbitron', sans-serif;
+    color: var(--orange);
+    margin: 24px 0 12px;
+    letter-spacing: 2px;
+  }
+  #md-content h1 { font-size: 1.1rem; }
+  #md-content h2 { font-size: 0.9rem; }
+  #md-content h3 { font-size: 0.8rem; color: rgba(255,106,0,0.7); }
+  #md-content p { margin-bottom: 14px; }
+  #md-content strong { color: var(--orange); }
+  #md-content em { color: var(--text-dim); font-style: normal; border-bottom: 1px dashed rgba(255,106,0,0.3); }
+  #md-content ul, #md-content ol { padding-left: 24px; margin-bottom: 14px; }
+  #md-content li { margin-bottom: 6px; }
+  #md-content blockquote {
+    border-left: 3px solid var(--orange);
+    padding: 10px 18px;
+    background: var(--orange-faint);
+    margin: 16px 0;
+    color: var(--text-dim);
+  }
+  #md-content code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    background: rgba(255,106,0,0.1);
+    border: 1px solid rgba(255,106,0,0.2);
+    padding: 1px 6px;
+    border-radius: 2px;
+    color: var(--orange);
+  }
+  #md-content pre {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid rgba(255,106,0,0.2);
+    padding: 16px;
+    overflow-x: auto;
+    margin-bottom: 16px;
+    border-radius: 2px;
+  }
+  #md-content pre code { background: none; border: none; padding: 0; }
+  #md-content hr {
+    border: none;
+    border-top: 1px solid rgba(255,106,0,0.2);
+    margin: 24px 0;
+  }
+  #md-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+    font-size: 0.85rem;
+  }
+  #md-content th {
+    background: rgba(255,106,0,0.1);
+    color: var(--orange);
+    padding: 8px 12px;
+    text-align: left;
+    border: 1px solid rgba(255,106,0,0.2);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+  }
+  #md-content td {
+    padding: 8px 12px;
+    border: 1px solid rgba(255,106,0,0.12);
+  }
+  #md-content tr:hover td { background: rgba(255,106,0,0.04); }
+
+  /* SEMÁFORO COLORS */
+  .sem-verde  { color: var(--green);  font-weight: bold; }
+  .sem-amarillo { color: var(--yellow); font-weight: bold; }
+  .sem-rojo   { color: var(--red);    font-weight: bold; }
+
+  /* JSON VIEW */
+  #json-raw {
+    display: none;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid rgba(255,106,0,0.2);
+    padding: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 20px;
+    border-radius: 2px;
+    line-height: 1.6;
+  }
+
+  /* DIVIDER */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,106,0,0.2), transparent);
+    margin: 24px 0;
+  }
+
+  /* STATUS DOT */
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--orange);
+    margin-right: 8px;
+    animation: blink 1.5s step-start infinite;
+    box-shadow: 0 0 6px var(--orange);
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.15; }
+  }
+
+  /* WEBHOOK HINT */
+  .hint {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    margin-top: -16px;
+    margin-bottom: 22px;
+  }
+
+  /* FOOTER */
+  footer {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(5,5,5,0.92);
+    border-top: 1px solid rgba(255,106,0,0.1);
+    padding: 8px 24px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    z-index: 10;
+    backdrop-filter: blur(4px);
+  }
+  footer span { color: var(--orange); opacity: 0.5; }
+
+  /* FADE IN */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card { animation: fadeIn 0.4s ease; }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .card { padding: 24px 20px; }
+    .row { flex-direction: column; }
+    header { flex-direction: column; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="logo">FX<span>//</span>TERMINAL</div>
+    <div id="clock">--:--:--</div>
+  </header>
+
+  <!-- ═══════════════ LOGIN ═══════════════ -->
+  <div id="screen-login" class="screen active">
+    <div class="card" style="max-width:440px; margin: 0 auto;">
+      <div class="card-title">⬡ Autenticación requerida</div>
+      <label for="pwd">Contraseña de acceso</label>
+      <input type="password" id="pwd" placeholder="••••••••••••" autocomplete="current-password">
+      <div class="error-msg" id="login-error"></div>
+      <button class="btn btn-full" id="btn-login">INGRESAR AL SISTEMA</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════ CONSULTA ═══════════════ -->
+  <div id="screen-query" class="screen">
+    <div class="card">
+      <div class="card-title"><span class="status-dot"></span>Panel de análisis cambiario</div>
+
+      <label for="webhook">Webhook URL (Make.com)</label>
+      <input type="url" id="webhook" placeholder="https://hook.eu2.make.com/xxxxxxxxxx">
+      <p class="hint">// El webhook se guarda automáticamente en el navegador</p>
+
+      <div class="row">
+        <div class="col">
+          <label for="tipo-dolar">Tipo de dólar</label>
+          <div class="select-wrap">
+            <select id="tipo-dolar">
+              <option value="blue">Blue</option>
+              <option value="oficial">Oficial</option>
+              <option value="mep">MEP</option>
+              <option value="ccl">CCL</option>
+              <option value="mayorista">Mayorista</option>
+              <option value="tarjeta">Tarjeta</option>
+              <option value="cripto">Cripto</option>
+            </select>
+          </div>
+        </div>
+        <div class="col">
+          <label for="tipo-analisis">Tipo de análisis</label>
+          <div class="select-wrap">
+            <select id="tipo-analisis">
+              <option value="completo">Completo</option>
+              <option value="brechas">Foco en brechas</option>
+              <option value="tendencia">Foco en tendencia</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-full" id="btn-analizar">⬡ ANALIZAR MERCADO CAMBIARIO</button>
+
+      <!-- PROGRESS -->
+      <div id="progress-section">
+        <div class="divider"></div>
+        <div class="progress-steps" id="steps-container">
+          <div class="step" data-step="0">
+            <div class="step-icon">01</div>
+            <div>Conectando con fuentes de datos</div>
+          </div>
+          <div class="step" data-step="1">
+            <div class="step-icon">02</div>
+            <div>Obteniendo cotizaciones en tiempo real</div>
+          </div>
+          <div class="step" data-step="2">
+            <div class="step-icon">03</div>
+            <div>Procesando indicadores de mercado</div>
+          </div>
+          <div class="step" data-step="3">
+            <div class="step-icon">04</div>
+            <div>Calculando brechas y tendencias</div>
+          </div>
+          <div class="step" data-step="4">
+            <div class="step-icon">05</div>
+            <div>Generando informe de análisis</div>
+          </div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════ RESULTADO ═══════════════ -->
+  <div id="screen-result" class="screen">
+    <div class="card">
+      <div class="result-meta">
+        <div class="card-title" style="margin-bottom:0">⬡ Informe de mercado</div>
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <div class="result-badge" id="badge-tipo">—</div>
+          <div class="result-badge" id="badge-casa">—</div>
+          <div class="result-badge" id="badge-ts">—</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div id="md-content"></div>
+
+      <div class="divider"></div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <label class="toggle-wrap" id="toggle-json">
+          <div class="toggle"></div>
+          VER JSON CRUDO
+        </label>
+        <button class="btn btn-sm btn-ghost" id="btn-nueva">↺ NUEVA CONSULTA</button>
+      </div>
+
+      <pre id="json-raw"></pre>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <span>FX//TERMINAL v2.0 — MERCADO CAMBIARIO AR</span>
+  <span id="footer-status">SISTEMA OPERATIVO</span>
+</footer>
+
+<script>
+// ─────────────────────────────────────────
+//  UTILIDADES
+// ─────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(`screen-${name}`).classList.add('active');
+}
+
+// Reloj
+function updateClock() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('es-AR', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─────────────────────────────────────────
+//  LOGIN
+// ─────────────────────────────────────────
+const isVercel = location.protocol === 'https:' &&
+                 location.hostname !== 'localhost' &&
+                 location.hostname !== '127.0.0.1';
+
+async function doLogin(password) {
+  if (isVercel) {
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  } else {
+    return password === 'fceuba2026';
+  }
+}
+
+$('btn-login').addEventListener('click', async () => {
+  const pwd = $('pwd').value.trim();
+  if (!pwd) { $('login-error').textContent = '// Ingresá una contraseña'; return; }
+  $('btn-login').disabled = true;
+  $('btn-login').textContent = 'VERIFICANDO…';
+  $('login-error').textContent = '';
+
+  const ok = await doLogin(pwd);
+  if (ok) {
+    showScreen('query');
+    loadSavedWebhook();
+  } else {
+    $('login-error').textContent = '// Contraseña incorrecta. Acceso denegado.';
+    $('btn-login').disabled = false;
+    $('btn-login').textContent = 'INGRESAR AL SISTEMA';
+    $('pwd').value = '';
+    $('pwd').focus();
+  }
+});
+$('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-login').click(); });
+
+// ─────────────────────────────────────────
+//  WEBHOOK STORAGE
+// ─────────────────────────────────────────
+function loadSavedWebhook() {
+  const saved = localStorage.getItem('fxterminal_webhook');
+  if (saved) $('webhook').value = saved;
+}
+$('webhook') && $('webhook').addEventListener('input', () => {
+  localStorage.setItem('fxterminal_webhook', $('webhook').value.trim());
+});
+
+// ─────────────────────────────────────────
+//  PROGRESS ANIMATION
+// ─────────────────────────────────────────
+let progressTimer = null;
+let currentStep = -1;
+
+function startProgress() {
+  $('progress-section').style.display = 'block';
+  currentStep = -1;
+  $('progress-fill').style.width = '0%';
+  document.querySelectorAll('.step').forEach(s => {
+    s.classList.remove('active', 'done');
+  });
+  advanceStep();
+}
+
+function advanceStep() {
+  if (currentStep >= 0) {
+    const prev = document.querySelector(`.step[data-step="${currentStep}"]`);
+    if (prev) { prev.classList.remove('active'); prev.classList.add('done'); prev.querySelector('.step-icon').textContent = '✓'; }
+  }
+  currentStep++;
+  if (currentStep < 5) {
+    const curr = document.querySelector(`.step[data-step="${currentStep}"]`);
+    if (curr) curr.classList.add('active');
+    const pct = (currentStep / 5) * 100;
+    $('progress-fill').style.width = pct + '%';
+    const delay = [1200, 1800, 1500, 1600, 2000][currentStep] || 1500;
+    progressTimer = setTimeout(advanceStep, delay);
+  }
+}
+
+function stopProgress() {
+  clearTimeout(progressTimer);
+  // Complete all steps
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.remove('active');
+    s.classList.add('done');
+    s.querySelector('.step-icon').textContent = '✓';
+  });
+  $('progress-fill').style.width = '100%';
+}
+
+// ─────────────────────────────────────────
+//  SEMÁFORO
+// ─────────────────────────────────────────
+function colorize(html) {
+  // Match whole words VERDE, AMARILLO, ROJO (case insensitive, not inside tags)
+  return html
+    .replace(/\bVERDE\b/g, '<span class="sem-verde">🟢 VERDE</span>')
+    .replace(/\bAMARILLO\b/g, '<span class="sem-amarillo">🟡 AMARILLO</span>')
+    .replace(/\bROJO\b/g, '<span class="sem-rojo">🔴 ROJO</span>');
+}
+
+// ─────────────────────────────────────────
+//  ANALIZAR
+// ─────────────────────────────────────────
+let lastRawResponse = null;
+
+$('btn-analizar').addEventListener('click', async () => {
+  const webhookUrl = $('webhook').value.trim();
+  if (!webhookUrl || !webhookUrl.startsWith('http')) {
+    alert('Por favor ingresá una URL de webhook válida.');
+    return;
+  }
+  localStorage.setItem('fxterminal_webhook', webhookUrl);
+
+  const casa          = $('tipo-dolar').value;
+  const tipo_analisis = $('tipo-analisis').value;
+  const timestamp     = new Date().toISOString();
+
+  $('btn-analizar').disabled = true;
+  startProgress();
+
+  try {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tipo_analisis, casa, timestamp })
+    });
+
+    stopProgress();
+
+    let data;
+    const ct = res.headers.get('Content-Type') || '';
+    const raw = await res.text();
+    lastRawResponse = raw;
+
+    try { data = JSON.parse(raw); } catch { data = { response: raw }; }
+
+    // Buscar el texto de respuesta en distintas posibles keys
+    const mdText = data.response || data.texto || data.content || data.message || data.text || raw || '';
+
+    // Renderizar
+    $('badge-tipo').textContent  = tipo_analisis.toUpperCase();
+    $('badge-casa').textContent  = casa.toUpperCase();
+    $('badge-ts').textContent    = new Date().toLocaleTimeString('es-AR', { hour12: false });
+
+    const rawHtml   = marked.parse(mdText);
+    $('md-content').innerHTML = colorize(rawHtml);
+
+    $('json-raw').textContent = JSON.stringify(data, null, 2);
+
+    setTimeout(() => {
+      $('progress-section').style.display = 'none';
+      showScreen('result');
+      $('btn-analizar').disabled = false;
+    }, 600);
+
+  } catch (err) {
+    stopProgress();
+    $('progress-section').style.display = 'none';
+    $('btn-analizar').disabled = false;
+    alert('Error al conectar con el webhook:\n' + err.message);
+  }
+});
+
+// ─────────────────────────────────────────
+//  TOGGLE JSON
+// ─────────────────────────────────────────
+$('toggle-json').addEventListener('click', () => {
+  const wrap = $('toggle-json');
+  const box  = $('json-raw');
+  const on   = wrap.classList.toggle('on');
+  box.style.display = on ? 'block' : 'none';
+});
+
+// ─────────────────────────────────────────
+//  NUEVA CONSULTA
+// ─────────────────────────────────────────
+$('btn-nueva').addEventListener('click', () => {
+  $('json-raw').style.display  = 'none';
+  $('toggle-json').classList.remove('on');
+  lastRawResponse = null;
+  showScreen('query');
+});
+
+</script>
+</body>
+</html>
